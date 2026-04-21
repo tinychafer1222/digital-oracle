@@ -32,6 +32,32 @@ Decompose the user's question into:
 
 ### Step 2: Select signals
 
+#### ⚑ Pre-step: Catalog Hard Event Anchors (all question types)
+
+Before selecting signals from the menus below, scan for hard events that meet **ALL THREE** criteria:
+
+- **(a) Primary source**: company SEC filing, government document, or official data release — not media reporting of these
+- **(b) Specific date**: an exact date the event occurred or is officially scheduled (not "expected soon" or "anticipated")
+- **(c) Pricing channel**: impact is identifiable via options price reaction, futures positioning, prediction market contract, or measurable price move
+
+**Exclude unconditionally**: analyst price targets, earnings estimates absent company guidance, valuation models, media speculation, hypothetical scenarios.
+
+**Qualifies as a hard event:**
+- Scheduled SEC filings (10-Q, 10-K, 8-K with specific material disclosures)
+- Regulatory decisions (FDA approval/rejection, DOJ antitrust rulings, export control orders)
+- Official data releases (NFP, CPI, FOMC statements, central bank decisions)
+- Corporate announcements with material pricing impact (guidance cut, buyback cancellation, CEO change in 8-K)
+- Prediction market resolution events with non-zero liquidity
+
+**Does NOT qualify:**
+- Analyst estimates or price targets
+- Media speculation about upcoming policy
+- Earnings estimates absent company guidance
+- Hypothetical scenarios or "what-if" analysis
+- Soft forward guidance without specific numbers or dates
+
+List all qualifying events as **Event Anchors** — they become **Layer 1** of the Step 6 report (mandatory).
+
 Based on question type, select from the signal menu below. **Don't use just one category — cover at least 3.**
 
 #### Geopolitical conflict / War risk
@@ -105,13 +131,15 @@ Based on question type, select from the signal menu below. **Don't use just one 
 
 ### Step 3: Signal routing
 
-Before fetching data, evaluate each candidate signal from Step 2 against three criteria:
+Before fetching data, evaluate each candidate signal from Step 2 against three standard criteria (plus one override):
+
+**Criterion 0 — Event anchor override (highest priority):** If a signal is directly caused by or measures the impact of a hard event from the Step 2 pre-step, retain it regardless of whether it passes criteria 1–3. Mark it `[Event-driven, low-weight]` if it fails one or more standard criteria. It must appear in the Step 5 Event→Signal transmission chain. This rule cannot be overridden by criteria 1–3.
 
 1. **Relevance**: Can this signal actually answer the user's specific question? (e.g., asking about Taiwan → skip CoinGecko)
 2. **Time match**: Does the signal's pricing horizon match the question's time window? (e.g., asking about 3 months → skip World Bank GDP which lags 1-2 years)
 3. **Information increment**: Does this signal provide an independent perspective not already covered by other signals? Avoid redundancy, keep complementary signals.
 
-Only keep signals that pass all three checks. This reduces noise, saves fetch time, and produces cleaner analysis.
+Only keep signals that pass all three checks — except those retained by Criterion 0. This reduces noise, saves fetch time, and produces cleaner analysis.
 
 ### Step 4: Fetch data
 
@@ -233,7 +261,7 @@ if chain:
 
 This is the key to report quality. Don't just summarize data — derive judgment from data.
 
-Four analysis dimensions:
+Five analysis dimensions:
 
 1. **Signal interpretation**: What is each data point saying? Derive meaning from price. Not "gold up 3%" but "the market is pricing in tail risk." e.g., Copper/Gold ratio declining → industrial demand weaker than safe-haven demand → risk-off.
 
@@ -246,6 +274,14 @@ Four analysis dimensions:
    - Short-term bearish + long-term bullish ≠ contradiction, = S-curve inflection
 
 4. **Weight judgment**: Not all signals are equally reliable. Signals backed by real money > surveys. Liquid markets > illiquid markets. Direct pricing > indirect proxies. e.g., Polymarket high-liquidity contract > CDS quotes (slow updates, low liquidity).
+
+5. **Event → Signal transmission chain**: For each Event Anchor in Layer 1, trace the causal path explicitly before drawing cross-validation conclusions.
+
+   Format: `[Event (primary source, DATE)] → [mechanism] → [downstream signal + observed value]`
+
+   Example: `China market access zeroed (NVIDIA 8-K, 2025-04-15) → Q2 revenue guidance revised down ~USD 500M → 6M Put/Call OI ratio: 1.854`
+
+   If Layer 1 declares no qualifying events, write: "N/A — analysis proceeds via market-wide signals only." Do not fabricate weak chains.
 
 **Core principle: Don't vote by majority.** When signals diverge:
 - Check the time dimension first — different signals price different future windows
@@ -261,16 +297,24 @@ Four analysis dimensions:
 
 ## Data Summary
 
-### Layer 1: [Most direct signal source]
+### Layer 1: Event Anchors (Hard Events Only)
+| Event | Primary Source | Date | Pricing Channel | Market Response |
+|-------|---------------|------|-----------------|-----------------|
+| ...   | (SEC filing / gov doc / official release) | YYYY-MM-DD | options / futures / prediction market / price reaction | observed price move or contract probability |
+
+> Cap at 5–7 most material events. If more qualify, add a final row: "*N additional events tracked but not detailed.*"
+> If no hard events qualify, state explicitly: "**No qualifying hard events identified for this question.** Analysis proceeds via market-wide signals." Do NOT substitute soft events (analyst calls, media reports, valuation estimates).
+
+### Layer 2: [Most direct market signal source]
 | Signal | Data | What it's saying |
 |--------|------|-----------------|
 (table, one signal per row, third column is reasoning from price to meaning)
 
-### Layer 2: [Secondary signal source]
+### Layer 3: [Secondary signal source]
 (same format)
 
 ### Layer N: ...
-(as needed, typically 3-5 layers)
+(as needed, typically 3–5 layers total including Layer 1)
 
 ## Analysis
 
@@ -279,6 +323,12 @@ Four analysis dimensions:
 
 ### Key divergences
 (A says X, B says Y → explain why + who is more credible)
+
+### Event → Signal Transmission Chain
+*(Required if Layer 1 contains events; write "N/A — analysis proceeds via market-wide signals only" if Layer 1 is empty)*
+
+For each event in Layer 1:
+- **[Event name]** → [mechanism: how it propagates to markets] → [downstream signal name + observed value]
 
 ### Time stratification
 (what do short-term / medium-term / long-term signals each point to)
@@ -301,7 +351,18 @@ Four analysis dimensions:
 | Medium-term (1-3yr) | ... | High/Medium/Low |
 | Long-term (3-5yr) | ... | High/Medium/Low |
 | Systemic risk | ... | High/Medium/Low |
-(adjust dimensions to match the question — e.g., replace "systemic risk" with whatever dimension is most relevant)
+| **Risk Appetite Regime** | **Risk-on / Neutral / Risk-off / Transitional** | **High/Medium/Low** |
+(adjust non-regime dimensions to match the question — e.g., replace "systemic risk" with whatever dimension is most relevant; Risk Appetite Regime row is always required)
+
+*Risk Appetite Regime definitions:*
+- **Risk-on**: ≥2/3 proxies show risk appetite expansion
+- **Neutral**: proxies diverge or all in neutral zone
+- **Risk-off**: ≥2/3 proxies show risk appetite contraction
+- **Transitional**: proxies switching rapidly, direction unclear but magnitude large
+
+*Required proxies (cite ≥2 of 3):* BTC futures basis (Deribit) | HY OAS (`BAMLH0A0HYM2` via FredProvider) | Copper/Gold ratio (YahooPriceProvider: `HG=F` / `GC=F`)
+
+*Staleness rule:* Use most recent available data. If a proxy is >7 days stale, note explicitly and down-weight in regime determination.
 
 ### Risk factors
 - **Upside risk:** what scenario would make things better than expected
