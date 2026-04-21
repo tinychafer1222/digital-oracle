@@ -1,6 +1,6 @@
 # Provider API 速查
 
-所有 provider 零 API key。YahooPriceProvider 和 YFinanceProvider 需要 `pip install yfinance`。
+大多数 provider 零 API key。YahooPriceProvider 和 YFinanceProvider 需要 `pip install yfinance`。FredProvider 需要免费 FRED API key（注册 https://fredaccount.stlouisfed.org/apikeys ）。
 
 ```python
 from digital_oracle import (
@@ -18,6 +18,7 @@ from digital_oracle import (
     YFinanceProvider, OptionsChainQuery,      # pip install yfinance
     FearGreedProvider,
     CMEFedWatchProvider,
+    FredProvider, FredSeriesQuery, FredSearchQuery,
 )
 ```
 
@@ -414,3 +415,45 @@ meetings = fw.get_probabilities()
 ```
 
 **注意：** CME endpoint 可能偶尔不可用。如果失败，可用 Kalshi `KXFED` 系列作为备选获取利率概率。
+
+## FredProvider
+
+FRED（美联储经济数据库）。84 万条时间序列，覆盖利率、利差、波动率等核心价格信号。**需要免费 API key**（注册 https://fredaccount.stlouisfed.org/apikeys ）。
+
+```python
+fred = FredProvider(api_key="YOUR_FRED_API_KEY")
+
+# 获取单条时间序列（最近 30 个观测值，倒序）
+series = fred.get_series(FredSeriesQuery(
+    series_id="VIXCLS",          # CBOE VIX
+    limit=5,                     # 返回条数（5个日线点≈近一周趋势，兼顾质量与token）
+    sort_order="desc",           # "desc"（最新在前）或 "asc"
+    observation_start=None,      # e.g. "2025-01-01"（可选）
+    observation_end=None,        # e.g. "2026-04-21"（可选）
+))
+# 返回 FredSeries
+# series.series_id              # e.g. "VIXCLS"
+# series.observations           # tuple[FredObservation, ...]
+#   obs.date                    # "YYYY-MM-DD"
+#   obs.value                   # float（"." 缺失值已自动跳过）
+
+# 按关键词搜索序列
+results = fred.search_series(FredSearchQuery(search_text="VIX", limit=10))
+# 返回 list[FredSeriesInfo]
+# info.series_id, info.title, info.frequency, info.units
+# info.observation_start, info.observation_end, info.popularity
+```
+
+**常用 series_id 速查：**
+
+| series_id | 含义 | 频率 |
+|-----------|------|------|
+| `VIXCLS` | CBOE VIX 波动率指数 | 日 |
+| `BAMLH0A0HYM2` | ICE BofA 高收益债 OAS 利差 | 日 |
+| `MOVE` | ICE BofAML MOVE 债券波动率指数 | 日 |
+| `T10Y2Y` | 10年-2年期国债利差 | 日 |
+| `TEDRATE` | TED 利差（3月LIBOR - 3月T-Bill） | 日 |
+| `T10YIE` | 10年盈亏平衡通胀预期 | 日 |
+| `ICSA` | 初次申请失业救济人数 | 周 |
+| `CPIAUCSL` | 美国 CPI（所有城市消费者） | 月 |
+| `BOGZ1FL663067003Q` | 纽交所保证金债务 | 季 |

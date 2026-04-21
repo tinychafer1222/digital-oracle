@@ -43,7 +43,8 @@ Based on question type, select from the signal menu below. **Don't use just one 
 - CFTC COT: Institutional positioning changes in crude/gold/wheat (which direction is smart money betting)
 - BIS: Central bank policy rate trends in relevant countries
 - FearGreedProvider: CNN Fear & Greed Index (composite of 7 price signals)
-- Web search: VIX, MOVE index, sovereign CDS, war risk premiums, BDI freight rates, high-yield OAS
+- FredProvider: VIX (`VIXCLS`), MOVE index (`MOVE`), high-yield OAS (`BAMLH0A0HYM2`), 10Y-2Y spread (`T10Y2Y`)
+- Web search: sovereign CDS, war risk premiums, BDI freight rates
 - Currencies: Currency pairs of relevant countries (e.g. USDRUB=X, USDCNY=X)
 - Country ETFs: Asset flows in relevant countries (e.g. FXI, EWY)
 
@@ -58,9 +59,10 @@ Based on question type, select from the signal menu below. **Don't use just one 
 - CoinGecko: Crypto total market cap + BTC dominance (risk appetite proxy)
 - FearGreedProvider: CNN Fear & Greed Index (7 price signals composite → 0-100)
 - CMEFedWatchProvider: Market-implied FOMC rate change probabilities from futures
+- FredProvider: High-yield OAS (`BAMLH0A0HYM2`), TED spread (`TEDRATE`), MOVE index (`MOVE`), 10Y-2Y spread (`T10Y2Y`), breakeven inflation (`T10YIE`), initial jobless claims (`ICSA`)
 - Polymarket: Recession-related contracts, central bank rate path
 - Currencies: DXY/dollar strength, emerging market currencies
-- Web search: High-yield bond spread (HY OAS), TED spread, MOVE index, TTF gas, BDI freight rates
+- Web search: TTF gas, BDI freight rates
 
 #### Industry cycle / Bubble assessment
 - YahooPriceProvider: Industry leader stock trends, sector ETFs
@@ -84,7 +86,8 @@ Based on question type, select from the signal menu below. **Don't use just one 
 - Deribit: Crypto options chain (implied volatility = market's expected range)
 - Polymarket/Kalshi: Probability pricing of related events
 - FearGreedProvider: CNN Fear & Greed composite score (momentum, breadth, VIX, put/call, junk bond demand, volatility, safe haven)
-- Web search: VIX, corporate bond issuance volume, analyst rating distribution
+- FredProvider: VIX (`VIXCLS`), high-yield OAS (`BAMLH0A0HYM2`), MOVE index (`MOVE`)
+- Web search: corporate bond issuance volume, analyst rating distribution
 
 #### Stock/Options analysis / Crash probability
 - YFinance: Options chain → ATM IV (expected volatility), IV skew (upside/downside fear asymmetry), put/call ratio (bull/bear sentiment), max pain (market maker profit zone), implied move (expected price range), Greeks (delta ≈ ITM probability)
@@ -94,7 +97,8 @@ Based on question type, select from the signal menu below. **Don't use just one 
 - Defensive rotation: XLY (cyclical) vs XLP (defensive) vs XLU (utilities) relative performance → market defensiveness
 - Treasury: Yield curve shape → recession signal
 - FearGreedProvider: CNN Fear & Greed Index
-- Web search: VIX level, margin debt level, leveraged ETF concentration
+- FredProvider: VIX (`VIXCLS`), margin debt (`BOGZ1FL663067003Q`)
+- Web search: leveraged ETF concentration
 
 **Available trading symbols directory:** See [references/symbols.md](references/symbols.md)
 **Provider API reference:** See [references/providers.md](references/providers.md)
@@ -129,6 +133,7 @@ from digital_oracle import (
     YFinanceProvider, OptionsChainQuery,      # requires uv pip install yfinance
     FearGreedProvider,
     CMEFedWatchProvider,
+    FredProvider, FredSeriesQuery,
     gather,
 )
 
@@ -146,6 +151,7 @@ wb = WorldBankProvider()
 yf = YFinanceProvider()  # requires uv pip install yfinance
 fear_greed = FearGreedProvider()
 fedwatch = CMEFedWatchProvider()
+fred = FredProvider(api_key="YOUR_FRED_API_KEY")  # free at https://fredaccount.stlouisfed.org/apikeys
 
 result = gather({
     "pm_events": lambda: pm.list_events(PolymarketEventQuery(slug_contains="...", limit=10)),
@@ -171,14 +177,18 @@ result = gather({
     "fear_greed": lambda: fear_greed.get_index(),
     # CME FedWatch (implied rate probabilities from futures)
     "fedwatch": lambda: fedwatch.get_probabilities(),
-    # Web search runs in parallel with structured providers
-    "vix": lambda: web.search("VIX index current level"),
-    "hy_spread": lambda: web.search("US high yield bond spread OAS"),
+    # FRED structured data (replaces web search for VIX/OAS/MOVE)
+    "vix": lambda: fred.get_series(FredSeriesQuery(series_id="VIXCLS", limit=5)),
+    "hy_spread": lambda: fred.get_series(FredSeriesQuery(series_id="BAMLH0A0HYM2", limit=5)),
+    "move": lambda: fred.get_series(FredSeriesQuery(series_id="MOVE", limit=5)),
+    "t10y2y": lambda: fred.get_series(FredSeriesQuery(series_id="T10Y2Y", limit=5)),
+    # Web search for data not covered by structured providers
+    "bdi": lambda: web.search("Baltic Dry Index current level"),
 })
 
 # Partial failures don't affect other results
 curve = result.get("yield_curve")
-vix_info = result.get_or("vix", None)  # WebSearchResult — use .text() to render
+vix_series = result.get_or("vix", None)  # FredSeries — use .observations for data points
 
 # Options data usage
 chain = result.get_or("spy_options", None)
@@ -188,7 +198,7 @@ if chain:
     print(f"Max pain: {chain.max_pain()}")
 ```
 
-**All 14 Providers:**
+**All 15 Providers:**
 
 | Provider | Data Type | Purpose | Dependency |
 |----------|-----------|---------|------------|
@@ -197,7 +207,7 @@ if chain:
 | YahooPriceProvider | Price history | Stocks/ETFs/FX/Commodities | yfinance |
 | DeribitProvider | Crypto derivatives | Futures term structure, options IV | stdlib |
 | USTreasuryProvider | Treasury yields | Yield curves, inflation expectations | stdlib |
-| WebSearchProvider | Web search | VIX/MOVE/CDS/BDI supplementary data | stdlib |
+| WebSearchProvider | Web search | CDS/BDI/TTF supplementary data | stdlib |
 | CftcCotProvider | Futures positioning | Institutional direction (smart money) | stdlib |
 | CoinGeckoProvider | Crypto spot | BTC/ETH price, market cap, dominance | stdlib |
 | EdgarProvider | SEC filings | Insider trades Form 4, filing search | stdlib |
@@ -206,15 +216,18 @@ if chain:
 | YFinanceProvider | US options chains | IV, Greeks, put/call ratio, max pain | yfinance |
 | **FearGreedProvider** | **Market sentiment** | **CNN 7-signal composite → 0-100 score** | **stdlib** |
 | **CMEFedWatchProvider** | **Rate probabilities** | **FOMC rate change implied from futures** | **stdlib** |
+| **FredProvider** | **Economic time series** | **VIX, OAS, MOVE, yield spreads, 840k series** | **stdlib + API key** |
 
-> 12 out of 14 providers have zero external dependencies and zero API keys. YahooPriceProvider and YFinanceProvider require `pip install yfinance`.
+> 12 out of 15 providers have zero external dependencies and zero API keys. YahooPriceProvider and YFinanceProvider require `pip install yfinance`. FredProvider requires a free FRED API key.
 
 **WebSearchProvider usage:**
 - `web.search("query")` → returns `WebSearchResult` (search summary) — render with `.text()`
 - `web.fetch_page("url")` → returns `WebPageContent` (page body extraction)
 - Search engine is DuckDuckGo, zero API keys needed
 
-**Data not available via structured providers — use web search instead:** VIX, MOVE, CDS spreads, TTF natural gas, BDI freight rates, war risk premiums, high-yield OAS — these need to be fetched from financial web pages. They are still trading data and comply with the methodology.
+**Data not available via structured providers — use web search instead:** sovereign CDS spreads, TTF natural gas, BDI freight rates, war risk premiums — these need to be fetched from financial web pages. They are still trading data and comply with the methodology.
+
+**FredProvider series coverage:** VIX (`VIXCLS`), high-yield OAS (`BAMLH0A0HYM2`), MOVE index (`MOVE`), 10Y-2Y spread (`T10Y2Y`), TED spread (`TEDRATE`), breakeven inflation (`T10YIE`), initial jobless claims (`ICSA`), US CPI (`CPIAUCSL`), margin debt (`BOGZ1FL663067003Q`). Use `fred.search_series()` to find any of 840k FRED series.
 
 ### Step 5: Data analysis
 
@@ -327,4 +340,5 @@ Four analysis dimensions:
 - Deribit futures method is `get_futures_term_structure()`, not `get_futures_curve()`. Option chain method is `get_option_chain()`
 - FearGreedProvider has no API key requirement. Returns a single composite score (0-100) synthesizing 7 market price signals: stock momentum, breadth, VIX, put/call ratio, junk bond demand, volatility, safe haven demand. Score < 25 = Extreme Fear, > 75 = Extreme Greed
 - CMEFedWatchProvider has no API key requirement. Returns implied rate change probabilities for upcoming FOMC meetings, derived from 30-day Fed Funds futures prices. Note: the CME endpoint may occasionally be unavailable or change format — if it fails, fall back to Kalshi `KXFED` series for rate probabilities
+- FredProvider requires a **free** FRED API key (register at https://fredaccount.stlouisfed.org/apikeys). Covers 840k+ economic time series. Key series: `VIXCLS` (VIX), `BAMLH0A0HYM2` (HY OAS), `MOVE` (MOVE Index), `T10Y2Y` (10Y-2Y spread), `TEDRATE` (TED spread), `T10YIE` (breakeven inflation), `ICSA` (jobless claims), `CPIAUCSL` (CPI). Use `get_series()` for time series data, `search_series()` for discovery. Observations with value `"."` are missing and are automatically skipped.
 - When reporting dollar amounts, use `USD` instead of `$` to avoid markdown renderers interpreting `$...$` as LaTeX

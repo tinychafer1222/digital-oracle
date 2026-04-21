@@ -88,6 +88,14 @@ from .fear_greed import (
     FearGreedProvider,
     FearGreedSnapshot,
 )
+from .fred import (
+    FredObservation,
+    FredProvider,
+    FredSearchQuery,
+    FredSeries,
+    FredSeriesInfo,
+    FredSeriesQuery,
+)
 from .cme_fedwatch import (
     CMEFedWatchProvider,
     FedMeetingProbability,
@@ -141,6 +149,12 @@ __all__ = [
     "FearGreedProvider",
     "FearGreedSnapshot",
     "FedMeetingProbability",
+    "FredObservation",
+    "FredProvider",
+    "FredSearchQuery",
+    "FredSeries",
+    "FredSeriesInfo",
+    "FredSeriesQuery",
     "FedRateProb",
     "ExchangeRateQuery",
     "ExchangeRateRecord",
