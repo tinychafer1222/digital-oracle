@@ -4,6 +4,28 @@ Changes are recorded in reverse chronological order.
 
 ---
 
+## 2026-04-21 — Iteration 3 (commit `TBD`)
+
+**Motivation**: iter2 validation exposed two problems:
+1. Pricing channel criterion (Step 2 pre-step) was too narrow — required a direct prediction market contract, causing NVDA scenarios (China market zero, US tariffs, earnings, FOMC) to be incorrectly rejected as "not qualifying" Event Anchors
+2. When ATM IV bid/ask = 0 (after-hours data), the skill silently fell back to RV-based GBM without declaring the methodology switch in the report, causing a +15pp probability jump (33% → 48%) that appeared unexplained
+
+**Files modified**: `SKILL.md`
+
+**Changes made**:
+
+| Location | Change |
+|----------|--------|
+| Step 2 pre-step, criterion (c) | Expanded Pricing channel from a single condition ("prediction market / options / futures / price move") to 4 enumerated observable linkages (i) price move in underlying or related instrument, (ii) scheduled follow-up disclosures priced via IV or futures term structure, (iii) prediction market with non-trivial volume, (iv) regulatory/competitive event with measurable sector reaction within 5 days. Added explicit instruction not to narrow to "direct prediction market contract only." |
+| Step 2 pre-step, FAQ | Added 3 pricing channel examples illustrating conditions (i), (ii), and (iv) with concrete scenarios |
+| Step 4, after YFinanceProvider code block | New "IV Reliability Check" block: 3 unreliability triggers (IV < 10%, bid/ask = 0, spread > 20% of mid), mandatory RV fallback procedure, and required in-report disclosure language |
+
+**Expected impact**:
+- Event Anchors should now correctly recognize NVDA's China market zero, tariff executive orders, upcoming earnings, and FOMC as qualifying events under conditions (i), (ii), and (iv)
+- Any probability derived from RV-based GBM (instead of options IV) will be explicitly flagged in the report with the reason and a 10–20pp uncertainty caveat
+
+---
+
 ## 2026-04-21 — Iteration 2 (commit `2f2c6a1`)
 
 **Motivation**: Comparison of two NVDA analysis reports (2026-04-20 vs 2026-04-21) showed the optimized version lost two structural components that materially improve report quality:

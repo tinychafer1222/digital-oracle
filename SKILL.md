@@ -38,7 +38,13 @@ Before selecting signals from the menus below, scan for hard events that meet **
 
 - **(a) Primary source**: company SEC filing, government document, or official data release — not media reporting of these
 - **(b) Specific date**: an exact date the event occurred or is officially scheduled (not "expected soon" or "anticipated")
-- **(c) Pricing channel**: impact is identifiable via options price reaction, futures positioning, prediction market contract, or measurable price move
+- **(c) Pricing channel** — the event has at least ONE of the following observable market linkages:
+  - **(i)** The event triggered an observable price move in the underlying or a directly related instrument (sector ETF, supplier/customer, currency pair)
+  - **(ii)** The event has scheduled follow-up disclosures (earnings release, economic data, FOMC decision) that the market prices via options IV or futures term structure
+  - **(iii)** The event is tracked by prediction markets (Polymarket, Kalshi) with non-trivial volume
+  - **(iv)** The event changes regulatory/competitive landscape and produces a measurable stock/sector reaction within 5 trading days
+
+  Do NOT narrow pricing channel to "prediction market contract that directly prices the exact question" — that is a sufficient but not necessary condition. If any one of (i)–(iv) holds, the pricing channel criterion is satisfied.
 
 **Exclude unconditionally**: analyst price targets, earnings estimates absent company guidance, valuation models, media speculation, hypothetical scenarios.
 
@@ -48,6 +54,11 @@ Before selecting signals from the menus below, scan for hard events that meet **
 - Official data releases (NFP, CPI, FOMC statements, central bank decisions)
 - Corporate announcements with material pricing impact (guidance cut, buyback cancellation, CEO change in 8-K)
 - Prediction market resolution events with non-zero liquidity
+
+*Pricing channel examples:*
+- "Company X lost access to major market Y (2025-04-15) → stock dropped 6%, sector ETF dropped 3% → satisfies (i)"
+- "FOMC meeting scheduled 2026-05-07 → SOFR futures and equity IV pricing the decision → satisfies (ii)"
+- "Executive order imposing tariff on sector Z (2025-04-02) → measurable 10%+ sector decline within 5 days → satisfies (iv)"
 
 **Does NOT qualify:**
 - Analyst estimates or price targets
@@ -225,6 +236,21 @@ if chain:
     print(f"Put/Call OI ratio: {chain.put_call_oi_ratio:.2f}")
     print(f"Max pain: {chain.max_pain()}")
 ```
+
+**IV Reliability Check (mandatory before using options-derived probabilities):**
+
+Before using ATM IV, delta, or any options-derived risk-neutral probability, verify data reliability:
+
+1. If ATM IV < 10% (annualized) → suspect stale or erroneous data
+2. If ATM option has bid=0 OR ask=0 → after-hours / illiquid quote, IV is not trustworthy
+3. If bid/ask spread > 20% of mid-price → illiquid, IV unstable
+
+When ANY of the above triggers:
+- Declare IV as "unreliable (after-hours / illiquid / stale)" in the report
+- Switch to realized volatility (RV, 20-day or 60-day) + GBM model as fallback
+- In the Probability Breakdown section, explicitly state: *"Probability derived from RV-based GBM model, NOT from options IV due to [reason]. Note: RV-based estimate may differ from risk-neutral IV-based estimate by 10–20pp because RV is historical and does not price forward-looking events."*
+
+This transparency is non-negotiable — probability without methodology disclosure is misleading.
 
 **All 15 Providers:**
 
